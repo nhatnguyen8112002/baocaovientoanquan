@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Hệ Thống Trắc Nghiệm Tức Thì</title>
+    <style>
+        /* Thiết lập nền xanh lá cây cho toàn bộ trang */
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            line-height: 1.6; 
+            padding: 20px; 
+            background-color: #e8f5e9; /* Màu xanh lá cực nhạt */
+        }
+        
+        .quiz-container { 
+            max-width: 800px; 
+            margin: auto; 
+            background: white; 
+            padding: 30px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
+        }
+
+        h1 { text-align: center; color: #2e7d32; margin-bottom: 30px; }
+
+        .question-item { 
+            margin-bottom: 25px; 
+            padding: 20px; 
+            border-radius: 8px; 
+            background-color: #fff;
+            border: 1px solid #c8e6c9;
+            transition: all 0.3s;
+        }
+
+        .question-title { font-weight: bold; font-size: 1.1em; margin-bottom: 15px; color: #1b5e20; }
+
+        .option { 
+            display: block; 
+            margin: 10px 0; 
+            padding: 12px; 
+            border: 1px solid #ddd; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            transition: 0.2s;
+        }
+
+        .option:hover { background-color: #f1f8e9; border-color: #a5d6a7; }
+
+        /* Màu sắc phản hồi khi người dùng chọn */
+        .correct-bg { background-color: #c8e6c9 !important; border-color: #4caf50 !important; color: #1b5e20; font-weight: bold; }
+        .wrong-bg { background-color: #ffcdd2 !important; border-color: #ef5350 !important; color: #b71c1c; }
+
+        .feedback-msg { 
+            margin-top: 12px; 
+            font-weight: bold; 
+            font-style: italic; 
+        }
+        
+        .msg-success { color: #2e7d32; }
+        .msg-error { color: #d32f2f; }
+
+        /* Vô hiệu hóa vùng chọn lựa sau khi đã tương tác xong */
+        .disabled { pointer-events: none; opacity: 0.9; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    <h1>Trắc Nghiệm Kiến Thức</h1>
+    <div id="quiz-content">Đang tải dữ liệu từ file JSON...</div>
+</div>
+
+<script>
+    let quizData = [];
+
+    // Tải dữ liệu từ file dữ liệu dapan.json
+    fetch('dapan.json')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("Không thể mở file JSON");
+            }
+            return response.json();
+        })
+        .then(data => {
+            quizData = data;
+            displayQuiz(quizData);
+        })
+        .catch(err => {
+            document.getElementById('quiz-content').innerHTML = `
+                <div style="padding: 20px; border: 1px dashed #f44336; background: #ffebee; border-radius: 8px; color: #c62828;">
+                    <strong>⚠️ Lỗi tải dữ liệu:</strong> Không thể đọc file <code>dapan.json</code>.<br><br>
+                    <strong>Cách khắc phục:</strong> Chạy file HTML này qua một Local Server (Ví dụ: Nhấn chuột phải chọn <strong>Open with Live Server</strong> trong VS Code hoặc cài đặt Extension Web Server). Bạn không thể mở trực tiếp file bằng cách kích đúp chuột vào tệp tin.
+                </div>
+            `;
+        });
+
+    function displayQuiz(questions) {
+        const quizContent = document.getElementById('quiz-content');
+        let html = "";
+
+        questions.forEach((item, index) => {
+            html += `
+                <div class="question-item">
+                    <div class="question-title">Câu ${item.question_number}: ${item.question}</div>
+                    <div class="options-list" id="options-${index}">
+                        ${Object.entries(item.options).map(([key, value]) => `
+                            <div class="option" id="label-${index}-${key}" 
+                                 onclick="handleSelect(${index}, '${key}', '${item.answer}')">
+                                <strong>${key}.</strong> ${value}
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div id="feedback-${index}" class="feedback-msg"></div>
+                </div>
+            `;
+        });
+        quizContent.innerHTML = html;
+    }
+
+    // Hàm xử lý tương tác trực tiếp khi nhấn chọn đáp án
+    function handleSelect(qIndex, selectedKey, correctKey) {
+        const optionsContainer = document.getElementById(`options-${qIndex}`);
+        const feedbackDiv = document.getElementById(`feedback-${qIndex}`);
+        const selectedLabel = document.getElementById(`label-${qIndex}-${selectedKey}`);
+        const correctLabel = document.getElementById(`label-${qIndex}-${correctKey}`);
+
+        // Đóng băng vùng chọn không cho click lại nhiều lần
+        optionsContainer.classList.add('disabled');
+
+        if (selectedKey === correctKey) {
+            // Người dùng chọn phương án ĐÚNG
+            selectedLabel.classList.add('correct-bg');
+            selectedLabel.innerHTML += "  ✔️";
+            feedbackDiv.innerHTML = "✨ Bạn giỏi quá! Đáp án chính xác.";
+            feedbackDiv.classList.add('msg-success');
+        } else {
+            // Người dùng chọn phương án SAI
+            selectedLabel.classList.add('wrong-bg');
+            selectedLabel.innerHTML += "  ❌";
+            correctLabel.classList.add('correct-bg'); // Hiện nổi bật đáp án đúng
+            correctLabel.innerHTML += "  ✔️ (Đáp án đúng)";
+            feedbackDiv.innerHTML = "❌ Bạn ôn chưa kĩ! Hãy chú ý đáp án đúng.";
+            feedbackDiv.classList.add('msg-error');
+        }
+    }
+</script>
+</body>
+</html>
